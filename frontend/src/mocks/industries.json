@@ -1,0 +1,63 @@
+{
+  "version": "1.0",
+  "scoring_weights": {
+    "evidence_of_need": 40,
+    "customer_profile_fit": 30,
+    "public_contact": 20,
+    "record_completeness": 10
+  },
+  "tier_thresholds": {
+    "high_min": 70,
+    "medium_min": 40
+  },
+  "industries": [
+    {
+      "id": "healthcare",
+      "label": "Healthcare",
+      "tagline": "Clinics, hospitals & dental practices",
+      "description": "Discover local clinics, diagnostic labs, and specialty practices with observable digital workflow signals.",
+      "icon": "stethoscope",
+      "osm_tags": [
+        { "key": "amenity", "value": "clinic" },
+        { "key": "amenity", "value": "hospital" },
+        { "key": "amenity", "value": "dentist" },
+        { "key": "amenity", "value": "doctors" }
+      ],
+      "keywords": ["clinic", "hospital", "dental", "health", "diagnostic", "care", "medical"],
+      "sample_service": "Online appointment booking & automated reminders",
+      "sample_icp": "Multi-specialty clinics with 2+ doctors and a public website"
+    },
+    {
+      "id": "retail",
+      "label": "Retail",
+      "tagline": "Independent shops, boutiques & marts",
+      "description": "Find neighborhood stores and retail outlets with verifiable storefront and catalog signals.",
+      "icon": "store",
+      "osm_tags": [
+        { "key": "shop", "value": "supermarket" },
+        { "key": "shop", "value": "clothes" },
+        { "key": "shop", "value": "electronics" },
+        { "key": "shop", "value": "department_store" },
+        { "key": "shop", "value": "furniture" }
+      ],
+      "keywords": ["store", "mart", "shop", "boutique", "emporium", "retail", "market"],
+      "sample_service": "Digital catalog & local delivery checkout setup",
+      "sample_icp": "Independent multi-category stores seeking repeat local orders"
+    },
+    {
+      "id": "it",
+      "label": "IT",
+      "tagline": "Software studios, agencies & IT services",
+      "description": "Surface IT service providers and software firms with observable site and lead-capture signals.",
+      "icon": "cpu",
+      "osm_tags": [
+        { "key": "office", "value": "it" },
+        { "key": "office", "value": "company" },
+        { "key": "office", "value": "telecommunication" }
+      ],
+      "keywords": ["software", "tech", "systems", "digital", "solutions", "it", "analytics", "cloud"],
+      "sample_service": "Outbound pipeline automation & technical SEO audit",
+      "sample_icp": "B2B software or IT service firms with 10+ staff and active web presence"
+    }
+  ]
+}

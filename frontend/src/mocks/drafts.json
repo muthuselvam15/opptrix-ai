@@ -1,0 +1,22 @@
+[
+  {
+    "id": "mock-draft-en-01",
+    "lead_id": "sim-hc-01",
+    "language": "en",
+    "source": "template",
+    "subject": "Idea for online appointment booking at Marigold Grove Clinic",
+    "body": "Hello Marigold Grove Clinic team,\n\n[Template Draft — generated without Gemini API]\nI noticed from your listing note that appointment requests appear to be handled by phone without an online booking link. We help multi-specialty clinics add lightweight online scheduling and automated reminders.\n\nWould you be open to a quick 10-minute walkthrough?\n\nBest regards,\nOPPTRIX AI User",
+    "is_edited": false,
+    "updated_at": "2026-12-28T05:31:00+00:00"
+  },
+  {
+    "id": "mock-draft-ta-01",
+    "lead_id": "sim-hc-01",
+    "language": "ta",
+    "source": "template",
+    "subject": "Marigold Grove Clinic-க்கு ஆன்லைன் முன்பதிவு வசதி பற்றிய யோசனை",
+    "body": "வணக்கம் Marigold Grove Clinic குழுவினருக்கு,\n\n[மாதிரி வரைவு — Gemini API இன்றி உருவாக்கப்பட்டது]\nஉங்கள் பதிவின் அடிப்படையில், ஆன்லைன் முன்பதிவு இணைப்பு இல்லாமல் தொலைபேசி மூலம் மட்டுமே சந்திப்புகள் பதிவு செய்யப்படுகின்றன என்பதை கவனித்தோம். பல்துறை மருத்துவமனைகளுக்கு எளிய ஆன்லைன் முன்பதிவு மற்றும் தானியங்கி நினைவூட்டல் வசதியை நாங்கள் வழங்குகிறோம்.\n\nஇது குறித்து 10 நிமிடம் பேசலாமா?\n\nநன்றி,\nOPPTRIX AI User",
+    "is_edited": false,
+    "updated_at": "2026-12-28T05:31:00+00:00"
+  }
+]

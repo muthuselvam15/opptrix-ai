@@ -1,0 +1,226 @@
+{
+  "version": "1.0",
+  "scoring_weights": {
+    "evidence_of_need": 40,
+    "customer_profile_fit": 30,
+    "public_contact": 20,
+    "record_completeness": 10
+  },
+  "tier_thresholds": {
+    "high_min": 70,
+    "medium_min": 40
+  },
+  "smb_intent_keywords": [
+    "small",
+    "medium",
+    "smb",
+    "sme",
+    "independent",
+    "local",
+    "boutique",
+    "startup",
+    "neighborhood",
+    "single-location",
+    "family-owned"
+  ],
+  "large_company_exclusions": [
+    "apollo",
+    "fortis",
+    "max healthcare",
+    "manipal",
+    "narayana",
+    "aster",
+    "reliance",
+    "dmart",
+    "d-mart",
+    "spencers",
+    "spencer's",
+    "more supermarket",
+    "nilgiris",
+    "nilgiri's",
+    "home centre",
+    "lifestyle",
+    "shoppers stop",
+    "pantaloons",
+    "westside",
+    "big bazaar",
+    "decathlon",
+    "ikea",
+    "croma",
+    "vijay sales",
+    "tcs",
+    "tata consultancy",
+    "infosys",
+    "wipro",
+    "hcl",
+    "cognizant",
+    "accenture",
+    "tech mahindra",
+    "capgemini",
+    "ibm",
+    "microsoft",
+    "google",
+    "amazon",
+    "oracle",
+    "zoho",
+    "igate",
+    "l&t",
+    "mindtree",
+    "deloitte",
+    "pwc",
+    "kpmg",
+    "ey"
+  ],
+  "industries": [
+    {
+      "id": "healthcare",
+      "label": "Healthcare",
+      "tagline": "Clinics, hospitals & dental practices",
+      "description": "Discover local clinics, diagnostic labs, and specialty practices with observable digital workflow signals.",
+      "icon": "stethoscope",
+      "osm_tags": [
+        { "key": "amenity", "value": "clinic" },
+        { "key": "amenity", "value": "hospital" },
+        { "key": "amenity", "value": "dentist" },
+        { "key": "amenity", "value": "doctors" }
+      ],
+      "keywords": ["clinic", "hospital", "dental", "health", "diagnostic", "care", "medical"],
+      "sample_service": "Online appointment booking & automated reminders",
+      "sample_icp": "Multi-specialty clinics with 2+ doctors and a public website",
+      "evidence_checks": [
+        {
+          "id": "booking_widget",
+          "service_keywords": ["booking", "appointment", "schedule", "reminder", "queue"],
+          "label": "Online booking presence check",
+          "check_type": "homepage_absence_of_marker",
+          "markers": ["book appointment", "online booking", "calendly", "practo", "schedule online"],
+          "points": 25
+        },
+        {
+          "id": "patient_portal_or_whatsapp",
+          "service_keywords": ["whatsapp", "portal", "chat", "follow-up", "automation", "patient"],
+          "label": "Automated inquiry/chat widget check",
+          "check_type": "homepage_absence_of_marker",
+          "markers": ["wa.me", "whatsapp", "intercom", "tidio", "live chat", "patient portal"],
+          "points": 15
+        },
+        {
+          "id": "mobile_viewport_meta",
+          "service_keywords": ["website", "redesign", "mobile", "web", "seo", "digital"],
+          "label": "Mobile viewport meta tag check",
+          "check_type": "homepage_absence_of_marker",
+          "markers": ["name=\"viewport\"", "name='viewport'"],
+          "points": 20
+        },
+        {
+          "id": "https_check",
+          "service_keywords": ["website", "security", "redesign", "web", "portal"],
+          "label": "HTTPS transport check",
+          "check_type": "url_scheme_http",
+          "markers": ["http://"],
+          "points": 20
+        }
+      ]
+    },
+    {
+      "id": "retail",
+      "label": "Retail",
+      "tagline": "Independent shops, boutiques & marts",
+      "description": "Find neighborhood stores and retail outlets with verifiable storefront and catalog signals.",
+      "icon": "store",
+      "osm_tags": [
+        { "key": "shop", "value": "supermarket" },
+        { "key": "shop", "value": "clothes" },
+        { "key": "shop", "value": "electronics" },
+        { "key": "shop", "value": "department_store" },
+        { "key": "shop", "value": "furniture" }
+      ],
+      "keywords": ["store", "mart", "shop", "boutique", "emporium", "retail", "market"],
+      "sample_service": "Digital catalog & local delivery checkout setup",
+      "sample_icp": "Independent multi-category stores seeking repeat local orders",
+      "evidence_checks": [
+        {
+          "id": "online_store_cart",
+          "service_keywords": ["ecommerce", "catalog", "checkout", "delivery", "online", "order", "store"],
+          "label": "Cart/checkout presence check",
+          "check_type": "homepage_absence_of_marker",
+          "markers": ["add to cart", "shopify", "woocommerce", "checkout", "shop now", "order online"],
+          "points": 25
+        },
+        {
+          "id": "loyalty_or_whatsapp",
+          "service_keywords": ["loyalty", "whatsapp", "repeat", "crm", "reminder", "automation"],
+          "label": "Customer messaging/loyalty link check",
+          "check_type": "homepage_absence_of_marker",
+          "markers": ["wa.me", "whatsapp", "loyalty", "rewards", "newsletter"],
+          "points": 15
+        },
+        {
+          "id": "mobile_viewport_meta",
+          "service_keywords": ["website", "mobile", "redesign", "web", "seo"],
+          "label": "Mobile viewport meta tag check",
+          "check_type": "homepage_absence_of_marker",
+          "markers": ["name=\"viewport\"", "name='viewport'"],
+          "points": 20
+        },
+        {
+          "id": "https_check",
+          "service_keywords": ["website", "security", "checkout", "web"],
+          "label": "HTTPS transport check",
+          "check_type": "url_scheme_http",
+          "markers": ["http://"],
+          "points": 20
+        }
+      ]
+    },
+    {
+      "id": "it",
+      "label": "IT",
+      "tagline": "Software studios, agencies & IT services",
+      "description": "Surface IT service providers and software firms with observable site and lead-capture signals.",
+      "icon": "cpu",
+      "osm_tags": [
+        { "key": "office", "value": "it" },
+        { "key": "office", "value": "company" },
+        { "key": "office", "value": "telecommunication" }
+      ],
+      "keywords": ["software", "tech", "systems", "digital", "solutions", "it", "analytics", "cloud"],
+      "sample_service": "Outbound pipeline automation & technical SEO audit",
+      "sample_icp": "B2B software or IT service firms with 10+ staff and active web presence",
+      "evidence_checks": [
+        {
+          "id": "lead_capture_cta",
+          "service_keywords": ["pipeline", "outbound", "lead", "crm", "booking", "demo", "conversion"],
+          "label": "Demo/consultation booking check",
+          "check_type": "homepage_absence_of_marker",
+          "markers": ["book a demo", "schedule a call", "calendly", "hubspot", "request demo"],
+          "points": 25
+        },
+        {
+          "id": "seo_structured_data",
+          "service_keywords": ["seo", "audit", "analytics", "website", "marketing", "growth"],
+          "label": "JSON-LD structured data check",
+          "check_type": "homepage_absence_of_marker",
+          "markers": ["application/ld+json", "meta name=\"description\"", "meta name='description'"],
+          "points": 15
+        },
+        {
+          "id": "mobile_viewport_meta",
+          "service_keywords": ["website", "redesign", "mobile", "web"],
+          "label": "Mobile viewport meta tag check",
+          "check_type": "homepage_absence_of_marker",
+          "markers": ["name=\"viewport\"", "name='viewport'"],
+          "points": 20
+        },
+        {
+          "id": "https_check",
+          "service_keywords": ["website", "security", "audit", "cloud", "web"],
+          "label": "HTTPS transport check",
+          "check_type": "url_scheme_http",
+          "markers": ["http://"],
+          "points": 20
+        }
+      ]
+    }
+  ]
+}

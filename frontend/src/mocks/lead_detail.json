@@ -1,0 +1,106 @@
+{
+  "id": "sim-hc-01",
+  "search_id": "mock-search-01",
+  "name": "Marigold Grove Clinic",
+  "industry": "healthcare",
+  "location": "Chennai",
+  "address": "14 Sample Avenue, Adyar, Chennai",
+  "website": "https://marigold-grove-clinic.example",
+  "phone": "Not available",
+  "email": "hello@marigold-grove-clinic.example",
+  "source_name": "Simulated Demo Dataset",
+  "source_url": "https://marigold-grove-clinic.example",
+  "data_mode": "SIMULATED",
+  "observed_size": "4 doctors (sample note)",
+  "score_total": 82,
+  "score_tier": "High",
+  "analysis_source": "template",
+  "pipeline_stage": "New",
+  "created_at": "2026-12-28T05:30:00+00:00",
+  "score_receipt": [
+    {
+      "criterion": "evidence_of_need",
+      "label": "Evidence of Need",
+      "points_awarded": 35,
+      "max_points": 40,
+      "verification_status": "simulated",
+      "reason": "Observed in simulated snapshot: homepage lists phone-only appointment request with no online booking link or automated reminder widget.",
+      "evidence_refs": [
+        {
+          "label": "Simulated Homepage Snapshot",
+          "url": "https://marigold-grove-clinic.example",
+          "field": "website",
+          "verification_status": "simulated"
+        }
+      ]
+    },
+    {
+      "criterion": "customer_profile_fit",
+      "label": "Customer Profile Fit",
+      "points_awarded": 25,
+      "max_points": 30,
+      "verification_status": "simulated",
+      "reason": "Sample note lists '4 doctors (sample note)', matching the target profile of multi-specialty clinics with 2+ doctors.",
+      "evidence_refs": [
+        {
+          "label": "Sample CSV observed_size",
+          "url": "Not available",
+          "field": "observed_size",
+          "verification_status": "simulated"
+        }
+      ]
+    },
+    {
+      "criterion": "public_contact",
+      "label": "Public Contact",
+      "points_awarded": 12,
+      "max_points": 20,
+      "verification_status": "simulated",
+      "reason": "Public email listed (hello@marigold-grove-clinic.example). Phone is not listed.",
+      "evidence_refs": [
+        {
+          "label": "Public email field",
+          "url": "Not available",
+          "field": "email",
+          "verification_status": "simulated"
+        }
+      ]
+    },
+    {
+      "criterion": "record_completeness",
+      "label": "Record Completeness",
+      "points_awarded": 10,
+      "max_points": 10,
+      "verification_status": "simulated",
+      "reason": "4 of 4 core listing fields present (name, address, website, email).",
+      "evidence_refs": []
+    }
+  ],
+  "analysis_summary": "[Template Analysis] Marigold Grove Clinic has a simulated homepage note indicating phone-only booking requests. Phone number is not listed in this record.",
+  "opportunities": [
+    {
+      "title": "Online appointment booking flow",
+      "detail": "Offer self-serve slot booking alongside automated appointment reminders.",
+      "evidence_quote": "Homepage lists phone-only appointment request; no online booking link observed (simulated check)",
+      "source_url": "https://marigold-grove-clinic.example",
+      "verification_status": "simulated"
+    }
+  ],
+  "missing_fields": ["phone"],
+  "raw_tags": {
+    "dataset": "sample_businesses.csv",
+    "observed_need_signal": "Homepage lists phone-only appointment request; no online booking link observed (simulated check)"
+  },
+  "drafts": [
+    {
+      "id": "mock-draft-en-01",
+      "lead_id": "sim-hc-01",
+      "language": "en",
+      "source": "template",
+      "subject": "Idea for online appointment booking at Marigold Grove Clinic",
+      "body": "Hello Marigold Grove Clinic team,\n\n[Template Draft — generated without Gemini API]\nI noticed from your listing note that appointment requests appear to be handled by phone without an online booking link. We help multi-specialty clinics add lightweight online scheduling and automated reminders.\n\nWould you be open to a quick 10-minute walkthrough?\n\nBest regards,\nOPPTRIX AI User",
+      "is_edited": false,
+      "updated_at": "2026-12-28T05:31:00+00:00"
+    }
+  ]
+}

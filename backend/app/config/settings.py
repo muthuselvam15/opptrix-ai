@@ -1,0 +1,70 @@
+from functools import lru_cache
+from pathlib import Path
+import json
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+BASE_DIR = Path(__file__).resolve().parents[2]  # backend/
+INDUSTRIES_CONFIG_PATH = Path(__file__).resolve().parent / "industries.json"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=str(BASE_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Gemini (kept strictly on backend; never sent to frontend)
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.6-flash"
+
+    # App & CORS
+    app_env: str = "development"
+    app_user_agent: str = "OPPTRIX-AI/0.1 (hackathon-prototype; contact@opptrix.example)"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    # OpenStreetMap (Nominatim + Overpass)
+    nominatim_url: str = "https://nominatim.openstreetmap.org/search"
+    overpass_url: str = "https://overpass-api.de/api/interpreter"
+    http_timeout_seconds: int = 12
+    http_cache_ttl_seconds: int = 86400
+    website_check_timeout_seconds: int = 5
+
+    # Storage
+    db_path: str = "data/opptrix.db"
+    sample_csv_path: str = "data/sample_businesses.csv"
+    min_live_results: int = 5
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def resolved_db_path(self) -> Path:
+        p = Path(self.db_path)
+        return p if p.is_absolute() else BASE_DIR / p
+
+    @property
+    def resolved_sample_csv_path(self) -> Path:
+        p = Path(self.sample_csv_path)
+        return p if p.is_absolute() else BASE_DIR / p
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()
+
+
+@lru_cache(maxsize=1)
+def load_industries_config() -> dict:
+    with INDUSTRIES_CONFIG_PATH.open("r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def get_industry_by_id(industry_id: str) -> dict | None:
+    target = industry_id.strip().lower()
+    for item in load_industries_config().get("industries", []):
+        if item["id"].lower() == target or item["label"].lower() == target:
+            return item
+    return None

@@ -1,0 +1,105 @@
+{
+  "id": "mock-search-01",
+  "industry": "healthcare",
+  "requested_location": "Chennai",
+  "actual_data_location": "Chennai",
+  "location_resolution": "Demo dataset mode requested; no external Overpass geocoding performed.",
+  "service_offered": "Online appointment booking & automated reminders",
+  "ideal_customer": "Multi-specialty clinics with 2+ doctors and a public website",
+  "data_mode": "SIMULATED",
+  "source_attribution": "Simulated Demo Dataset (fictional .example records)",
+  "fallback_reason": "force_demo",
+  "fallback_notice": "Showing fictional demo records from Chennai.",
+  "total_leads": 6,
+  "status": "COMPLETED",
+  "created_at": "2026-12-28T05:30:00+00:00",
+  "agent_events": [
+    {
+      "id": 1,
+      "search_id": "mock-search-01",
+      "agent_name": "research",
+      "status": "fallback",
+      "message": "Demo mode active: loaded 6 fictional healthcare records from Chennai.",
+      "payload": { "data_mode": "SIMULATED", "actual_data_location": "Chennai" },
+      "created_at": "2026-12-28T05:30:01+00:00"
+    },
+    {
+      "id": 2,
+      "search_id": "mock-search-01",
+      "agent_name": "extraction",
+      "status": "completed",
+      "message": "Normalized 6 records; missing fields marked as 'Not available'.",
+      "payload": { "count": 6 },
+      "created_at": "2026-12-28T05:30:02+00:00"
+    },
+    {
+      "id": 3,
+      "search_id": "mock-search-01",
+      "agent_name": "scoring",
+      "status": "completed",
+      "message": "Scored 6 leads using fixed rules (need 40, fit 30, contact 20, completeness 10): 2 High, 1 Medium, 3 Low.",
+      "payload": { "high": 2, "medium": 1, "low": 3 },
+      "created_at": "2026-12-28T05:30:03+00:00"
+    },
+    {
+      "id": 4,
+      "search_id": "mock-search-01",
+      "agent_name": "analysis",
+      "status": "completed",
+      "message": "Analyzed top 5 leads in one batched call (template fallback labelled).",
+      "payload": { "analyzed": 5, "source": "template" },
+      "created_at": "2026-12-28T05:30:04+00:00"
+    },
+    {
+      "id": 5,
+      "search_id": "mock-search-01",
+      "agent_name": "outreach",
+      "status": "completed",
+      "message": "Outreach agent ready. Drafts generate on demand when user clicks.",
+      "payload": { "mode": "on_demand" },
+      "created_at": "2026-12-28T05:30:05+00:00"
+    }
+  ],
+  "leads": [
+    {
+      "id": "sim-hc-01",
+      "search_id": "mock-search-01",
+      "name": "Marigold Grove Clinic",
+      "industry": "healthcare",
+      "location": "Chennai",
+      "address": "14 Sample Avenue, Adyar, Chennai",
+      "website": "https://marigold-grove-clinic.example",
+      "phone": "Not available",
+      "email": "hello@marigold-grove-clinic.example",
+      "source_name": "Simulated Demo Dataset",
+      "source_url": "https://marigold-grove-clinic.example",
+      "data_mode": "SIMULATED",
+      "observed_size": "4 doctors (sample note)",
+      "score_total": 82,
+      "score_tier": "High",
+      "analysis_source": "template",
+      "pipeline_stage": "New",
+      "created_at": "2026-12-28T05:30:00+00:00"
+    },
+    {
+      "id": "sim-hc-02",
+      "search_id": "mock-search-01",
+      "name": "Velvet Leaf Dental Studio",
+      "industry": "healthcare",
+      "location": "Chennai",
+      "address": "88 Demo Park Road, Nungambakkam, Chennai",
+      "website": "https://velvet-leaf-dental.example",
+      "phone": "Not available",
+      "email": "care@velvet-leaf-dental.example",
+      "source_name": "Simulated Demo Dataset",
+      "source_url": "https://velvet-leaf-dental.example",
+      "data_mode": "SIMULATED",
+      "observed_size": "2 doctors (sample note)",
+      "score_total": 74,
+      "score_tier": "High",
+      "analysis_source": "template",
+      "pipeline_stage": "Contacted",
+      "created_at": "2026-12-28T05:30:00+00:00"
+    }
+  ]
+}

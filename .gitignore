@@ -1,0 +1,32 @@
+# Secrets & Environment
+.env
+backend/.env
+frontend/.env
+*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# SQLite Database & Cache
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/dev-dist/
+.vite/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
