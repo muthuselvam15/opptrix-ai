@@ -4,10 +4,54 @@ import logging
 import re
 from typing import Any, Optional
 
+from pydantic import ValidationError
+
 from app.config.settings import get_settings
 from app.db.repository import get_llm_cache, set_llm_cache
+from app.schemas.models import OpportunityItem
 
 logger = logging.getLogger("opptrix.analysis")
+
+
+def _receipt_source_and_status(lead: dict[str, Any]) -> tuple[str, str]:
+    """Derive authoritative source_url and verification_status from score_receipt, never from Gemini."""
+    evidence_item = next(
+        (r for r in lead.get("score_receipt", []) if isinstance(r, dict) and r.get("criterion") == "evidence_of_need"),
+        None,
+    )
+    if evidence_item:
+        refs = evidence_item.get("evidence_refs") or []
+        src_url = (
+            refs[0].get("url")
+            if refs and isinstance(refs[0], dict) and refs[0].get("url")
+            else lead.get("source_url", "Not available")
+        )
+        v_status = evidence_item.get("verification_status") or "unverified"
+        return str(src_url), str(v_status)
+    return str(lead.get("source_url", "Not available")), "unverified"
+
+
+def _validate_opportunities(raw_opps: Any, lead: dict[str, Any]) -> list[dict[str, Any]]:
+    if not isinstance(raw_opps, list):
+        return []
+    src_url, v_status = _receipt_source_and_status(lead)
+    valid: list[dict[str, Any]] = []
+    for entry in raw_opps:
+        if not isinstance(entry, dict):
+            logger.warning("Dropping non-dict Gemini opportunity for lead=%s", lead.get("id"))
+            continue
+        candidate = {
+            "title": entry.get("title"),
+            "detail": entry.get("detail"),
+            "evidence_quote": entry.get("evidence_quote"),
+            "source_url": src_url,
+            "verification_status": v_status,
+        }
+        try:
+            valid.append(OpportunityItem(**candidate).model_dump())
+        except ValidationError as exc:
+            logger.warning("Dropping invalid Gemini opportunity for lead=%s: %s", lead.get("id"), exc)
+    return valid
 
 
 def _extract_json_block(text: str) -> Any:
@@ -159,7 +203,7 @@ def run_analysis(state: dict[str, Any]) -> dict[str, Any]:
             if item:
                 updated["analysis_source"] = "gemini"
                 updated["analysis_summary"] = str(item.get("analysis_summary") or "Not available")
-                updated["opportunities"] = item.get("opportunities") if isinstance(item.get("opportunities"), list) else []
+                updated["opportunities"] = _validate_opportunities(item.get("opportunities"), lead)
             else:
                 updated.update(_template_analysis_for_lead(lead, state["service_offered"], "lead omitted from Gemini batch"))
             analyzed_top.append(updated)

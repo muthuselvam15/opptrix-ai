@@ -59,6 +59,7 @@ class OutreachDraft(BaseModel):
 class GenerateDraftRequest(BaseModel):
     language: DraftLanguage = "en"
     tone: Literal["consultative", "concise"] = "consultative"
+    overwrite: bool = False
 
 
 class UpdateDraftRequest(BaseModel):

@@ -37,41 +37,30 @@ def _extract_json(text: str) -> dict[str, str]:
     return {"subject": str(data["subject"]).strip(), "body": str(data["body"]).strip()}
 
 
-def _template_draft(lead: dict[str, Any], service_offered: str, language: str, error_note: str) -> dict[str, str]:
-    name = lead.get("name", "your team")
-    opps = lead.get("opportunities") or []
-    evidence_line = opps[0]["evidence_quote"] if opps else ""
+def _template_draft(lead: dict[str, Any], service_offered: str, language: str, error_note: str = "") -> dict[str, str]:
+    """Generate clean, user-editable email text without error text, template labels, or internal scoring notes."""
+    del error_note  # logged by caller; never embedded inside email content
+    name = (lead.get("name") or "your team").strip()
+    svc = (service_offered or "workflow automation").strip()
 
     if language == "ta":
-        obs_line = (
-            f"உங்கள் பதிவின் அடிப்படையில்: {evidence_line}\n"
-            if evidence_line
-            else "உங்கள் நிறுவனத்தின் பொதுப் பட்டியலைப் பார்த்தோம்.\n"
-        )
         return {
             "subject": f"{name} — வணிக மேம்பாட்டு யோசனை",
             "body": (
                 f"வணக்கம் {name} குழுவினருக்கு,\n\n"
-                f"[மாதிரி வரைவு — Template Fallback: {error_note}]\n"
-                f"{obs_line}"
-                f"நாங்கள் '{service_offered}' சேவையை வழங்குகிறோம். இது உங்கள் வாடிக்கையாளர் அனுபவத்தை எளிதாக்க உதவும்.\n\n"
-                "இதைப் பற்றி 10 நிமிடம் பேசலாமா?\n\n"
+                "உங்கள் நிறுவனத்தின் பொதுப் பட்டியலைப் பார்த்தோம். "
+                f"நாங்கள் '{svc}' சேவையை வழங்குகிறோம். இது உங்கள் வாடிக்கையாளர் அனுபவத்தை எளிதாக்க உதவும்.\n\n"
+                "இது உங்கள் குழுவிற்குப் பொருத்தமானதாக இருந்தால், சுருக்கமாக 10 நிமிடம் பேசலாமா?\n\n"
                 "நன்றி,\nOPPTRIX AI User"
             ),
         }
 
-    obs_line = (
-        f"Based on our cited note: {evidence_line}\n"
-        if evidence_line
-        else "I came across your public listing and wanted to introduce a relevant idea.\n"
-    )
     return {
-        "subject": f"Idea for {service_offered[:48]} at {name}",
+        "subject": f"Exploring {svc} for {name}",
         "body": (
             f"Hello {name} team,\n\n"
-            f"[Template Draft — {error_note}]\n"
-            f"{obs_line}\n"
-            f"We help organizations implement {service_offered}. "
+            "I came across your public business listing and wanted to reach out. "
+            f"We help organizations implement {svc} to streamline day-to-day operations.\n\n"
             "If this is relevant right now, would you be open to a brief 10-minute walkthrough?\n\n"
             "Best regards,\nOPPTRIX AI User"
         ),

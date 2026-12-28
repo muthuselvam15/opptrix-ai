@@ -128,11 +128,28 @@ def _row_to_lead(row: Any, include_details: bool = False) -> dict[str, Any]:
         "created_at": d["created_at"],
     }
     if include_details:
+        from pydantic import ValidationError
+        from app.schemas.models import OpportunityItem
+
+        try:
+            raw_opps = json.loads(d["opportunities_json"] or "[]")
+        except Exception:
+            raw_opps = []
+        safe_opps: list[dict[str, Any]] = []
+        if isinstance(raw_opps, list):
+            for entry in raw_opps:
+                if not isinstance(entry, dict):
+                    continue
+                try:
+                    safe_opps.append(OpportunityItem(**entry).model_dump())
+                except ValidationError:
+                    continue
+
         base.update(
             {
                 "score_receipt": json.loads(d["score_receipt_json"] or "[]"),
                 "analysis_summary": d["analysis_summary"],
-                "opportunities": json.loads(d["opportunities_json"] or "[]"),
+                "opportunities": safe_opps,
                 "missing_fields": json.loads(d["missing_fields_json"] or "[]"),
                 "raw_tags": json.loads(d["raw_tags_json"] or "{}"),
             }

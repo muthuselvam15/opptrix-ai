@@ -139,7 +139,6 @@ Content-Type: application/json
   "evidence_url": "https://example.org/clinic-booking-note"
 }
 ```
-Optional field: `"points_awarded"` (defaults to `30` for `evidence_of_need` or `20` for `customer_profile_fit` when `confirmed: true`, `0` when `confirmed: false`; always capped at `max_points`).
 
 ### Compare up to 3 Leads
 ```http
@@ -154,10 +153,11 @@ GET /api/leads/export.csv?search_id=<id>
 ### Outreach Drafts (On-Demand Only, No Send)
 ```http
 GET  /api/leads/{lead_id}/drafts
-POST /api/leads/{lead_id}/drafts/generate   # Body: { "language": "en" | "ta", "tone": "consultative" | "concise" }
+POST /api/leads/{lead_id}/drafts/generate   # Body: { "language": "en" | "ta", "tone": "consultative" | "concise", "overwrite": false }
 PUT  /api/leads/{lead_id}/drafts/en         # Body: { "subject": "...", "body": "..." }
 ```
-Check `draft.source`: `"gemini"` or `"template"`. Always display a badge if `"template"` was used.
+- If a draft for that language already has `is_edited: true`, `POST /drafts/generate` returns **`409 Conflict`** unless the request includes `"overwrite": true`.
+- Check `draft.source`: `"gemini"` or `"template"`. Always display a badge if `"template"` was used.
 
 ### Search History
 ```http

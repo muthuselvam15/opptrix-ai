@@ -20,6 +20,12 @@ def generate_lead_draft(lead_id: str, req: GenerateDraftRequest) -> OutreachDraf
     lead = get_lead(lead_id)
     if not lead:
         raise HTTPException(status_code=404, detail="Lead not found.")
+    existing = next((d for d in get_drafts_for_lead(lead_id) if d["language"] == req.language), None)
+    if existing and existing.get("is_edited") and not req.overwrite:
+        raise HTTPException(
+            status_code=409,
+            detail="An edited draft already exists for this language. Pass overwrite=true to replace it.",
+        )
     search = get_search(lead["search_id"])
     service_offered = search["service_offered"] if search else "business workflow improvement"
     saved, _err = generate_draft_for_lead(
