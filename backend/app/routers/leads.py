@@ -101,7 +101,14 @@ def export_leads_csv(
     )
 
     buf = io.StringIO()
+    buf.write("\ufeff")
     writer = csv.writer(buf)
+
+    def _csv_safe(value: object) -> str:
+        text = "" if value is None else str(value)
+        if text and text[0] in ("=", "+", "-", "@"):
+            return "'" + text
+        return text
 
     writer.writerow(
         [
@@ -127,22 +134,22 @@ def export_leads_csv(
     for row in items:
         writer.writerow(
             [
-                row["id"],
-                row["name"],
-                row["industry"],
-                row["location"],
-                row["address"],
-                row["website"],
-                row["phone"],
-                row["email"],
-                row["data_mode"],
-                row["source_name"],
-                row["source_url"],
-                row["observed_size"],
+                _csv_safe(row["id"]),
+                _csv_safe(row["name"]),
+                _csv_safe(row["industry"]),
+                _csv_safe(row["location"]),
+                _csv_safe(row["address"]),
+                _csv_safe(row["website"]),
+                _csv_safe(row["phone"]),
+                _csv_safe(row["email"]),
+                _csv_safe(row["data_mode"]),
+                _csv_safe(row["source_name"]),
+                _csv_safe(row["source_url"]),
+                _csv_safe(row["observed_size"]),
                 row["score_total"],
-                row["score_tier"],
-                row["pipeline_stage"],
-                row["analysis_source"],
+                _csv_safe(row["score_tier"]),
+                _csv_safe(row["pipeline_stage"]),
+                _csv_safe(row["analysis_source"]),
             ]
         )
 

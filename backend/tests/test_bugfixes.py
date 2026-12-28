@@ -301,6 +301,149 @@ class TestBugFixes(_TempDbMixin, unittest.TestCase):
             self.assertFalse(ok_res.json()["is_edited"])
             self.assertNotEqual(ok_res.json()["subject"], "My Custom Subject")
 
+    def test_stream_starts_pipeline_once_for_concurrent_clients(self) -> None:
+        """Second /stream for a PENDING/RUNNING search must not start the pipeline again."""
+        import threading
+        import time
+        from fastapi.testclient import TestClient
+        from app.main import app
+
+        calls = 0
+        calls_lock = threading.Lock()
+        started = threading.Event()
+        release = threading.Event()
+
+        def fake_pipeline(init_state, event_callback=None):
+            nonlocal calls
+            with calls_lock:
+                calls += 1
+            if event_callback:
+                event_callback({"agent_name": "research", "status": "running", "message": "step1", "payload": {}})
+            started.set()
+            release.wait(timeout=3)
+            if event_callback:
+                event_callback({"agent_name": "outreach", "status": "completed", "message": "step2", "payload": {}})
+            return {
+                "data_mode": "SIMULATED",
+                "actual_data_location": "Chennai",
+                "location_resolution": "demo",
+                "source_attribution": "Demo",
+                "analyzed_leads": [],
+            }
+
+        with patch("app.routers.searches.run_discovery_pipeline", side_effect=fake_pipeline):
+            with TestClient(app) as client:
+                sid = client.post(
+                    "/api/searches",
+                    json={
+                        "industry": "healthcare",
+                        "location": "Chennai",
+                        "service_offered": "booking",
+                        "ideal_customer": "clinics",
+                        "force_demo": True,
+                    },
+                ).json()["search_id"]
+
+                results: dict[str, str] = {}
+
+                def consume(label: str) -> None:
+                    with client.stream("GET", f"/api/searches/{sid}/stream") as resp:
+                        results[label] = "".join(resp.iter_text())
+
+                t1 = threading.Thread(target=consume, args=("c1",))
+                t1.start()
+                self.assertTrue(started.wait(timeout=3))
+
+                t2 = threading.Thread(target=consume, args=("c2",))
+                t2.start()
+                time.sleep(0.15)
+                release.set()
+
+                t1.join(timeout=5)
+                t2.join(timeout=5)
+
+        self.assertEqual(calls, 1, f"Pipeline should run exactly once, ran {calls} times")
+        self.assertIn("event: done", results["c1"])
+        self.assertIn("event: done", results["c2"])
+        self.assertIn("step1", results["c2"])
+        self.assertIn("step2", results["c2"])
+
+    def test_verify_evidence_url_validation(self) -> None:
+        """evidence_url must be http, https, or 'Not available'; otherwise 422."""
+        from fastapi.testclient import TestClient
+        from app.db.repository import create_search, upsert_lead
+        from app.main import app
+
+        create_search("ev-s", "healthcare", "Chennai", "Chennai", "demo", "booking", "clinics", "LIVE", "OSM", status="COMPLETED")
+        upsert_lead(
+            {
+                "id": "ev-l",
+                "search_id": "ev-s",
+                "name": "URL Test Clinic",
+                "industry": "healthcare",
+                "location": "Chennai",
+                "source_name": "OpenStreetMap",
+                "data_mode": "LIVE",
+                "score_total": 0,
+                "score_tier": "Low",
+                "score_receipt": [
+                    {
+                        "criterion": "evidence_of_need",
+                        "label": "Evidence of Need",
+                        "points_awarded": 0,
+                        "max_points": 40,
+                        "verification_status": "unverified",
+                        "reason": "Unverified",
+                        "evidence_refs": [],
+                    }
+                ],
+            }
+        )
+        with TestClient(app) as client:
+            for bad_url in ("javascript:alert(1)", "ftp://example.com/a", "file:///etc/passwd", "not-a-url"):
+                r = client.post(
+                    "/api/leads/ev-l/verify",
+                    json={"criterion": "evidence_of_need", "confirmed": True, "note": "check", "evidence_url": bad_url},
+                )
+                self.assertEqual(r.status_code, 422, f"Expected 422 for {bad_url}, got {r.status_code}: {r.text}")
+
+            for good_url in ("https://clinic.example/book", "http://clinic.example", "Not available"):
+                r = client.post(
+                    "/api/leads/ev-l/verify",
+                    json={"criterion": "evidence_of_need", "confirmed": True, "note": "check", "evidence_url": good_url},
+                )
+                self.assertEqual(r.status_code, 200, f"Expected 200 for {good_url}, got {r.status_code}: {r.text}")
+
+    def test_csv_export_utf8_bom_and_formula_escaping(self) -> None:
+        """CSV export starts with UTF-8 BOM and prefixes = + - @ cells with apostrophe."""
+        from fastapi.testclient import TestClient
+        from app.db.repository import create_search, upsert_lead
+        from app.main import app
+
+        create_search("csv-s", "healthcare", "Chennai", "Chennai", "demo", "booking", "clinics", "SIMULATED", "Demo", status="COMPLETED")
+        upsert_lead(
+            {
+                "id": "csv-l",
+                "search_id": "csv-s",
+                "name": "=cmd|' /C calc'!A0",
+                "industry": "healthcare",
+                "location": "+Chennai",
+                "address": "-12 Main Rd",
+                "email": "@evil@example.com",
+                "source_name": "Simulated Demo Dataset",
+                "data_mode": "SIMULATED",
+            }
+        )
+        with TestClient(app) as client:
+            res = client.get("/api/leads/export.csv", params={"search_id": "csv-s"})
+            self.assertEqual(res.status_code, 200)
+            self.assertTrue(res.content.startswith(b"\xef\xbb\xbf"), "CSV must start with UTF-8 BOM")
+            text = res.content.decode("utf-8-sig")
+            self.assertIn("'=cmd|' /C calc'!A0", text)
+            self.assertIn("'+Chennai", text)
+            self.assertIn("'-12 Main Rd", text)
+            self.assertIn("'@evil@example.com", text)
+
 
 if __name__ == "__main__":
     unittest.main()

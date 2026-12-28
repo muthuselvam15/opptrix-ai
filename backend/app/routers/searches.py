@@ -31,8 +31,56 @@ from app.schemas.models import (
 logger = logging.getLogger("opptrix.searches")
 router = APIRouter(prefix="/api/searches", tags=["searches"])
 
-# Keep transient in-memory request params for streaming runs
+# Keep transient in-memory request params and active broadcasters for streaming runs
 _PENDING_REQUESTS: dict[str, dict[str, Any]] = {}
+_RUNS_LOCK = threading.Lock()
+
+
+class _RunBroadcaster:
+    """Thread-safe fan-out broadcaster so multiple /stream clients follow the exact same pipeline run."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.events: list[dict[str, Any]] = []
+        self.finished: bool = False
+        self._subscribers: list[tuple[asyncio.AbstractEventLoop, asyncio.Queue[dict[str, Any] | None]]] = []
+
+    def subscribe(self, loop: asyncio.AbstractEventLoop) -> tuple[list[dict[str, Any]], asyncio.Queue[dict[str, Any] | None], bool]:
+        q: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+        with self._lock:
+            history = list(self.events)
+            done = self.finished
+            if not done:
+                self._subscribers.append((loop, q))
+        return history, q, done
+
+    def unsubscribe(self, q: asyncio.Queue[dict[str, Any] | None]) -> None:
+        with self._lock:
+            self._subscribers = [(l, sq) for (l, sq) in self._subscribers if sq is not q]
+
+    def publish(self, item: dict[str, Any]) -> None:
+        with self._lock:
+            self.events.append(item)
+            subs = list(self._subscribers)
+        for loop, q in subs:
+            try:
+                loop.call_soon_threadsafe(q.put_nowait, item)
+            except RuntimeError:
+                pass
+
+    def close(self) -> None:
+        with self._lock:
+            self.finished = True
+            subs = list(self._subscribers)
+            self._subscribers.clear()
+        for loop, q in subs:
+            try:
+                loop.call_soon_threadsafe(q.put_nowait, None)
+            except RuntimeError:
+                pass
+
+
+_ACTIVE_RUNS: dict[str, _RunBroadcaster] = {}
 
 
 def _persist_pipeline_result(search_id: str, final_state: dict[str, Any]) -> None:
@@ -50,6 +98,72 @@ def _persist_pipeline_result(search_id: str, final_state: dict[str, Any]) -> Non
         total_leads=len(leads),
         status="COMPLETED",
     )
+
+
+def _start_or_attach_run(search_id: str, search: dict[str, Any]) -> tuple[_RunBroadcaster | None, bool]:
+    """Atomically return (broadcaster, is_already_completed). Starts the worker thread at most once."""
+    with _RUNS_LOCK:
+        existing = _ACTIVE_RUNS.get(search_id)
+        if existing is not None:
+            return existing, False
+
+        fresh = get_search(search_id) or search
+        if fresh["status"] == "COMPLETED" and search_id not in _PENDING_REQUESTS:
+            return None, True
+
+        broadcaster = _RunBroadcaster()
+        _ACTIVE_RUNS[search_id] = broadcaster
+        init_state = _PENDING_REQUESTS.pop(search_id, None) or {
+            "search_id": search_id,
+            "industry": fresh["industry"],
+            "requested_location": fresh["requested_location"],
+            "service_offered": fresh["service_offered"],
+            "ideal_customer": fresh["ideal_customer"],
+            "force_demo": fresh["data_mode"] == "SIMULATED",
+        }
+        update_search(search_id, status="RUNNING")
+
+    def on_event(ev: dict[str, Any]) -> None:
+        saved = add_agent_event(
+            search_id=search_id,
+            agent_name=ev["agent_name"],
+            status=ev["status"],
+            message=ev["message"],
+            payload=ev.get("payload", {}),
+        )
+        broadcaster.publish({"type": "agent_event", "data": saved})
+
+    def worker() -> None:
+        try:
+            final_state = run_discovery_pipeline(init_state, event_callback=on_event)
+            _persist_pipeline_result(search_id, final_state)
+            updated = get_search(search_id) or fresh
+            broadcaster.publish(
+                {
+                    "type": "done",
+                    "data": {
+                        "search_id": search_id,
+                        "data_mode": updated["data_mode"],
+                        "actual_data_location": updated["actual_data_location"],
+                        "fallback_notice": updated["fallback_notice"],
+                        "total_leads": updated["total_leads"],
+                    },
+                }
+            )
+        except Exception as exc:
+            logger.exception("Search pipeline failed (search_id=%s): %s", search_id, exc)
+            update_search(search_id, status="FAILED", fallback_reason=str(exc))
+            err_ev = add_agent_event(search_id, "research", "error", f"Pipeline error: {exc}")
+            broadcaster.publish({"type": "agent_event", "data": err_ev})
+            broadcaster.publish({"type": "error", "data": {"search_id": search_id, "message": str(exc)}})
+        finally:
+            broadcaster.close()
+            with _RUNS_LOCK:
+                if _ACTIVE_RUNS.get(search_id) is broadcaster:
+                    _ACTIVE_RUNS.pop(search_id, None)
+
+    threading.Thread(target=worker, daemon=True).start()
+    return broadcaster, False
 
 
 @router.post("", response_model=SearchAcceptedResponse, status_code=status.HTTP_202_ACCEPTED)
@@ -93,81 +207,37 @@ async def stream_search(search_id: str) -> StreamingResponse:
     if not search:
         raise HTTPException(status_code=404, detail="Search not found.")
 
+    broadcaster, is_completed = _start_or_attach_run(search_id, search)
+
     async def event_generator() -> AsyncIterator[str]:
-        # If already completed, replay persisted agent events
-        if search["status"] == "COMPLETED" and search_id not in _PENDING_REQUESTS:
+        if is_completed or broadcaster is None:
+            fresh = get_search(search_id) or search
             for ev in list_agent_events(search_id):
                 yield f"event: agent_event\ndata: {json.dumps(ev)}\n\n"
             done_payload = {
                 "search_id": search_id,
-                "data_mode": search["data_mode"],
-                "actual_data_location": search["actual_data_location"],
-                "fallback_notice": search["fallback_notice"],
-                "total_leads": search["total_leads"],
+                "data_mode": fresh["data_mode"],
+                "actual_data_location": fresh["actual_data_location"],
+                "fallback_notice": fresh["fallback_notice"],
+                "total_leads": fresh["total_leads"],
             }
             yield f"event: done\ndata: {json.dumps(done_payload)}\n\n"
             return
 
-        init_state = _PENDING_REQUESTS.pop(search_id, None) or {
-            "search_id": search_id,
-            "industry": search["industry"],
-            "requested_location": search["requested_location"],
-            "service_offered": search["service_offered"],
-            "ideal_customer": search["ideal_customer"],
-            "force_demo": search["data_mode"] == "SIMULATED",
-        }
-        update_search(search_id, status="RUNNING")
-
         loop = asyncio.get_running_loop()
-        queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
-
-        def on_event(ev: dict[str, Any]) -> None:
-            saved = add_agent_event(
-                search_id=search_id,
-                agent_name=ev["agent_name"],
-                status=ev["status"],
-                message=ev["message"],
-                payload=ev.get("payload", {}),
-            )
-            loop.call_soon_threadsafe(queue.put_nowait, {"type": "agent_event", "data": saved})
-
-        def worker() -> None:
-            try:
-                final_state = run_discovery_pipeline(init_state, event_callback=on_event)
-                _persist_pipeline_result(search_id, final_state)
-                updated = get_search(search_id) or search
-                loop.call_soon_threadsafe(
-                    queue.put_nowait,
-                    {
-                        "type": "done",
-                        "data": {
-                            "search_id": search_id,
-                            "data_mode": updated["data_mode"],
-                            "actual_data_location": updated["actual_data_location"],
-                            "fallback_notice": updated["fallback_notice"],
-                            "total_leads": updated["total_leads"],
-                        },
-                    },
-                )
-            except Exception as exc:
-                logger.exception("Search pipeline failed (search_id=%s): %s", search_id, exc)
-                update_search(search_id, status="FAILED", fallback_reason=str(exc))
-                err_ev = add_agent_event(search_id, "research", "error", f"Pipeline error: {exc}")
-                loop.call_soon_threadsafe(queue.put_nowait, {"type": "agent_event", "data": err_ev})
-                loop.call_soon_threadsafe(
-                    queue.put_nowait,
-                    {"type": "error", "data": {"search_id": search_id, "message": str(exc)}},
-                )
-            finally:
-                loop.call_soon_threadsafe(queue.put_nowait, None)
-
-        threading.Thread(target=worker, daemon=True).start()
-
-        while True:
-            item = await queue.get()
-            if item is None:
-                break
-            yield f"event: {item['type']}\ndata: {json.dumps(item['data'])}\n\n"
+        history, queue, already_done = broadcaster.subscribe(loop)
+        try:
+            for item in history:
+                yield f"event: {item['type']}\ndata: {json.dumps(item['data'])}\n\n"
+            if already_done:
+                return
+            while True:
+                item = await queue.get()
+                if item is None:
+                    break
+                yield f"event: {item['type']}\ndata: {json.dumps(item['data'])}\n\n"
+        finally:
+            broadcaster.unsubscribe(queue)
 
     return StreamingResponse(
         event_generator(),

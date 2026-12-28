@@ -172,7 +172,15 @@ class VerifyLeadRequest(BaseModel):
     @field_validator("evidence_url")
     @classmethod
     def clean_evidence_url(cls, value: str) -> str:
-        return value.strip()
+        cleaned = value.strip()
+        if not cleaned or cleaned == "Not available":
+            return "Not available"
+        from urllib.parse import urlparse
+
+        parsed = urlparse(cleaned)
+        if parsed.scheme in ("http", "https") and parsed.netloc:
+            return cleaned
+        raise ValueError("evidence_url must be http, https, or 'Not available'.")
 
 
 class SearchSummary(BaseModel):
