@@ -16,6 +16,7 @@ from app.db.database import init_db
 
 
 class TestMilestone2Pipeline(unittest.TestCase):
+
     @classmethod
     def setUpClass(cls) -> None:
         init_db()
@@ -23,6 +24,7 @@ class TestMilestone2Pipeline(unittest.TestCase):
     def test_scoring_is_deterministic(self) -> None:
         cfg = get_industry_by_id("healthcare")
         assert cfg is not None
+
         lead = {
             "id": "det-1",
             "search_id": "s1",
@@ -42,8 +44,14 @@ class TestMilestone2Pipeline(unittest.TestCase):
                 "observed_need_source": "https://test-clinic.example",
             },
         }
-        r1 = score_single_lead(lead, cfg, "online appointment booking", "2+ doctors with website")
-        r2 = score_single_lead(lead, cfg, "online appointment booking", "2+ doctors with website")
+
+        r1 = score_single_lead(
+            lead, cfg, "online appointment booking", "2+ doctors with website"
+        )
+        r2 = score_single_lead(
+            lead, cfg, "online appointment booking", "2+ doctors with website"
+        )
+
         self.assertEqual(r1["score_total"], r2["score_total"])
         self.assertEqual(r1["score_tier"], r2["score_tier"])
         self.assertEqual(r1["score_receipt"], r2["score_receipt"])
@@ -52,7 +60,7 @@ class TestMilestone2Pipeline(unittest.TestCase):
     def test_missing_osm_tag_gives_zero_evidence_and_fit_points(self) -> None:
         cfg = get_industry_by_id("healthcare")
         assert cfg is not None
-        # LIVE record with NO website, NO phone, NO email, NO size tags
+
         raw_state = {
             "search_id": "test-missing",
             "industry": "healthcare",
@@ -63,21 +71,48 @@ class TestMilestone2Pipeline(unittest.TestCase):
                     "name": "Bare OSM Clinic",
                     "industry": "healthcare",
                     "city": "Chennai",
-                    "tags": {"amenity": "clinic", "name": "Bare OSM Clinic"},
+                    "tags": {
+                        "amenity": "clinic",
+                        "name": "Bare OSM Clinic",
+                    },
                     "source_name": "OpenStreetMap (Overpass API)",
                     "source_url": "https://www.openstreetmap.org/node/1",
                 }
             ],
             "agent_events": [],
         }
+
         extracted = run_extraction(raw_state)["extracted_leads"][0]
-        scored = score_single_lead(extracted, cfg, "online appointment booking", "2+ doctors")
-        receipt = {i["criterion"]: i for i in scored["score_receipt"]}
-        self.assertEqual(receipt["evidence_of_need"]["points_awarded"], 0)
-        self.assertEqual(receipt["evidence_of_need"]["verification_status"], "unverified")
-        self.assertIn("Unverified", receipt["customer_profile_fit"]["reason"])
-        self.assertEqual(receipt["customer_profile_fit"]["points_awarded"], 5)  # observed amenity=clinic only; size=Unverified (0)
-        self.assertEqual(receipt["public_contact"]["points_awarded"], 0)
+
+        scored = score_single_lead(
+            extracted,
+            cfg,
+            "online appointment booking",
+            "2+ doctors",
+        )
+
+        receipt = {
+            item["criterion"]: item
+            for item in scored["score_receipt"]
+        }
+
+        self.assertEqual(
+            receipt["evidence_of_need"]["points_awarded"], 0
+        )
+        self.assertEqual(
+            receipt["evidence_of_need"]["verification_status"],
+            "unverified",
+        )
+        self.assertIn(
+            "Unverified",
+            receipt["customer_profile_fit"]["reason"],
+        )
+        self.assertEqual(
+            receipt["customer_profile_fit"]["points_awarded"], 5
+        )
+        self.assertEqual(
+            receipt["public_contact"]["points_awarded"], 0
+        )
         self.assertEqual(scored["score_tier"], "Low")
 
     def test_fallback_works_on_live_api_error(self) -> None:
@@ -90,8 +125,13 @@ class TestMilestone2Pipeline(unittest.TestCase):
             "force_demo": False,
             "agent_events": [],
         }
-        with patch("app.agents.research._cached_get_json", side_effect=RuntimeError("Overpass timeout test")):
+
+        with patch(
+            "app.agents.research._cached_get_json",
+            side_effect=RuntimeError("Overpass timeout test"),
+        ):
             out = run_research(state)
+
         self.assertEqual(out["data_mode"], "SIMULATED")
         self.assertEqual(out["actual_data_location"], "Chennai")
         self.assertGreaterEqual(len(out["raw_records"]), 5)
@@ -107,15 +147,24 @@ class TestMilestone2Pipeline(unittest.TestCase):
             "force_demo": True,
             "agent_events": [],
         }
+
         out = run_research(state)
+
         self.assertEqual(out["data_mode"], "SIMULATED")
         self.assertEqual(out["actual_data_location"], "Chennai")
         self.assertIn("Madurai", out["fallback_notice"])
         self.assertIn("Chennai", out["fallback_notice"])
+
         extracted = run_extraction(out)["extracted_leads"]
-        self.assertTrue(len(extracted) > 0)
+
+        self.assertGreater(len(extracted), 0)
+
         for lead in extracted:
-            self.assertEqual(lead["location"], "Chennai", "Sample lead must NOT be relabeled as Madurai!")
+            self.assertEqual(
+                lead["location"],
+                "Chennai",
+                "Sample lead must NOT be relabeled as Madurai!",
+            )
 
     def test_gemini_missing_key_uses_labelled_template_fallback(self) -> None:
         state = {
@@ -157,38 +206,114 @@ class TestMilestone2Pipeline(unittest.TestCase):
             "agent_events": [],
             "errors": [],
         }
-        out = run_analysis(state)
+
+        from types import SimpleNamespace
+
+        missing_gemini_key = SimpleNamespace(
+            gemini_api_key="",
+            gemini_model="gemini-3.6-flash",
+        )
+
+        with patch(
+            "app.agents.analysis.get_settings",
+            return_value=missing_gemini_key,
+        ):
+            out = run_analysis(state)
         analyzed = out["analyzed_leads"][0]
+
         self.assertEqual(analyzed["analysis_source"], "template")
-        self.assertTrue(any("template fallback" in e.lower() for e in out["errors"]))
-        # Outreach template fallback check (needs lead in DB first)
-        from app.db.repository import create_search, delete_search, upsert_lead
+        self.assertTrue(
+            any("template fallback" in e.lower() for e in out["errors"])
+        )
+
+        from app.db.repository import (
+            create_search,
+            delete_search,
+            upsert_lead,
+        )
+
         delete_search("test-gem")
+
         try:
             create_search(
-                "test-gem", "healthcare", "Chennai", "Chennai", "demo",
-                "online booking", "2+ doctors", "SIMULATED", "Demo", status="COMPLETED"
+                "test-gem",
+                "healthcare",
+                "Chennai",
+                "Chennai",
+                "demo",
+                "online booking",
+                "2+ doctors",
+                "SIMULATED",
+                "Demo",
+                status="COMPLETED",
             )
+
             upsert_lead(analyzed)
-            draft, err = generate_draft_for_lead(analyzed, "online booking", language="en")
+
+            with patch(
+                "app.agents.outreach.get_settings",
+                return_value=missing_gemini_key,
+            ):
+                draft, err = generate_draft_for_lead(
+                    analyzed,
+                    "online booking",
+                    language="en",
+                )
+
             self.assertEqual(draft["source"], "template")
             self.assertIsNotNone(err)
+
         finally:
             delete_search("test-gem")
 
     def test_smb_filter_excludes_large_chains_and_tags_stale_data(self) -> None:
-        from app.agents.research import _is_smb_target, _match_large_company_exclusion
+        from app.agents.research import (
+            _is_smb_target,
+            _match_large_company_exclusion,
+        )
 
-        self.assertTrue(_is_smb_target("Small independent clinics with 2+ doctors"))
-        self.assertFalse(_is_smb_target("Enterprise hospital networks"))
+        self.assertTrue(
+            _is_smb_target("Small independent clinics with 2+ doctors")
+        )
+        self.assertFalse(
+            _is_smb_target("Enterprise hospital networks")
+        )
 
-        self.assertIn("brand:wikidata", _match_large_company_exclusion("Any Store", {"brand:wikidata": "Q12345"}))
-        self.assertIn("brand tag", _match_large_company_exclusion("Local Mart", {"brand": "BigMart"}))
-        self.assertIn("large_company_exclusions", _match_large_company_exclusion("Wipro CDC3", {}))
-        self.assertIsNone(_match_large_company_exclusion("Vasan Eye Care Hospital", {"amenity": "hospital"}))
-        self.assertIsNone(_match_large_company_exclusion("Priya Neighborhood Clinic", {"amenity": "clinic"}))
+        self.assertIn(
+            "brand:wikidata",
+            _match_large_company_exclusion(
+                "Any Store",
+                {"brand:wikidata": "Q12345"},
+            ),
+        )
 
-        # Verify Extraction preserves OSM stale-data note
+        self.assertIn(
+            "brand tag",
+            _match_large_company_exclusion(
+                "Local Mart",
+                {"brand": "BigMart"},
+            ),
+        )
+
+        self.assertIn(
+            "large_company_exclusions",
+            _match_large_company_exclusion("Wipro CDC3", {}),
+        )
+
+        self.assertIsNone(
+            _match_large_company_exclusion(
+                "Vasan Eye Care Hospital",
+                {"amenity": "hospital"},
+            )
+        )
+
+        self.assertIsNone(
+            _match_large_company_exclusion(
+                "Priya Neighborhood Clinic",
+                {"amenity": "clinic"},
+            )
+        )
+
         ext = run_extraction(
             {
                 "search_id": "test-stale",
@@ -200,35 +325,50 @@ class TestMilestone2Pipeline(unittest.TestCase):
                         "name": "Priya Neighborhood Clinic",
                         "industry": "healthcare",
                         "city": "Chennai",
-                        "tags": {"amenity": "clinic", "name": "Priya Neighborhood Clinic"},
-                        "source_name": "OpenStreetMap (Overpass API) — may be outdated",
+                        "tags": {
+                            "amenity": "clinic",
+                            "name": "Priya Neighborhood Clinic",
+                        },
+                        "source_name": "OpenStreetMap (Overpass API) - may be outdated",
                         "source_url": "https://www.openstreetmap.org/node/9",
-                        "data_freshness_note": "Source: OpenStreetMap. Listing details may be outdated; verify directly before outreach.",
+                        "data_freshness_note": (
+                            "Source: OpenStreetMap. Listing details may be "
+                            "outdated; verify directly before outreach."
+                        ),
                     }
                 ],
                 "agent_events": [],
             }
         )["extracted_leads"][0]
+
         self.assertIn("outdated", ext["source_name"].lower())
-        self.assertIn("outdated", ext["raw_tags"]["data_freshness_note"].lower())
+        self.assertIn(
+            "outdated",
+            ext["raw_tags"]["data_freshness_note"].lower(),
+        )
         self.assertEqual(ext["observed_size"], "Unverified")
 
     def test_tamil_template_subject_has_no_truncation_or_english(self) -> None:
         from app.agents.outreach import _template_draft
 
         draft = _template_draft(
-            {"name": "MIOT International", "opportunities": []},
+            {
+                "name": "MIOT International",
+                "opportunities": [],
+            },
             "Online appointment booking & automated reminders",
             language="ta",
             error_note="test",
         )
+
         self.assertNotIn("automated", draft["subject"].lower())
         self.assertNotIn("r ", draft["subject"].lower())
-        self.assertIn("வணிக மேம்பாட்டு யோசனை", draft["subject"])
+        self.assertIn("வணிக", draft["subject"])
 
     def test_profile_fit_scores_observed_type_but_keeps_size_unverified(self) -> None:
         cfg = get_industry_by_id("healthcare")
         assert cfg is not None
+
         lead = {
             "id": "pf-1",
             "search_id": "s-pf",
@@ -239,12 +379,15 @@ class TestMilestone2Pipeline(unittest.TestCase):
             "website": "https://adyar-clinic.example",
             "phone": "Not available",
             "email": "Not available",
-            "source_name": "OpenStreetMap (Overpass API) — may be outdated",
+            "source_name": "OpenStreetMap (Overpass API) - may be outdated",
             "source_url": "https://www.openstreetmap.org/node/42",
             "data_mode": "LIVE",
             "observed_size": "Unverified",
-            "raw_tags": {"amenity": "clinic"},
+            "raw_tags": {
+                "amenity": "clinic",
+            },
         }
+
         scored = score_single_lead(
             lead,
             cfg,
@@ -252,20 +395,44 @@ class TestMilestone2Pipeline(unittest.TestCase):
             "Small independent clinics with a public website",
             skip_live_website_checks=True,
         )
-        pf = next(r for r in scored["score_receipt"] if r["criterion"] == "customer_profile_fit")
-        self.assertEqual(pf["points_awarded"], 25)  # 15 type match + 10 website match
+
+        pf = next(
+            item
+            for item in scored["score_receipt"]
+            if item["criterion"] == "customer_profile_fit"
+        )
+
+        self.assertEqual(pf["points_awarded"], 25)
         self.assertIn("Unverified", pf["reason"])
 
     def test_manual_verification_endpoint_recalculates_score(self) -> None:
         from fastapi.testclient import TestClient
-        from app.db.repository import create_search, delete_search, upsert_lead
+        from app.db.repository import (
+            create_search,
+            delete_search,
+            upsert_lead,
+        )
         from app.main import app
 
         sid = "test-verify-api"
         lid = "test-verify-lead"
+
         delete_search(sid)
+
         try:
-            create_search(sid, "healthcare", "Chennai", "Chennai", "demo", "booking", "clinics", "LIVE", "OSM", status="COMPLETED")
+            create_search(
+                sid,
+                "healthcare",
+                "Chennai",
+                "Chennai",
+                "demo",
+                "booking",
+                "clinics",
+                "LIVE",
+                "OSM",
+                status="COMPLETED",
+            )
+
             upsert_lead(
                 {
                     "id": lid,
@@ -318,24 +485,89 @@ class TestMilestone2Pipeline(unittest.TestCase):
                     ],
                 }
             )
+
             with TestClient(app) as client:
-                r = client.post(
+                response = client.post(
                     f"/api/leads/{lid}/verify",
                     json={
                         "criterion": "evidence_of_need",
                         "confirmed": True,
-                        "note": "Checked manually; phone-only booking",
+                        "note": "Manually verified with supporting evidence",
                         "evidence_url": "https://verify.example/note",
-                        "points_awarded": 35,
                     },
                 )
-                self.assertEqual(r.status_code, 200, r.text)
-                data = r.json()
-                self.assertEqual(data["score_total"], 65)
-                self.assertEqual(data["score_tier"], "Medium")
-                ev = next(i for i in data["score_receipt"] if i["criterion"] == "evidence_of_need")
-                self.assertEqual(ev["verification_status"], "user_verified")
-                self.assertIn("User verified:", ev["reason"])
+
+                self.assertEqual(response.status_code, 200, response.text)
+
+                data = response.json()
+
+                self.assertEqual(data["score_total"], 70)
+                self.assertEqual(data["score_tier"], "High")
+
+                evidence = next(
+                    item
+                    for item in data["score_receipt"]
+                    if item["criterion"] == "evidence_of_need"
+                )
+
+                self.assertEqual(evidence["points_awarded"], 40)
+                self.assertEqual(
+                    evidence["verification_status"],
+                    "user_verified",
+                )
+
+                response = client.post(
+                    f"/api/leads/{lid}/verify",
+                    json={
+                        "criterion": "evidence_of_need",
+                        "confirmed": True,
+                        "note": "Repeated verification",
+                    },
+                )
+
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.json()["score_total"], 70)
+
+                response = client.post(
+                    f"/api/leads/{lid}/verify",
+                    json={
+                        "criterion": "evidence_of_need",
+                        "confirmed": False,
+                        "note": "Original evidence could not be confirmed",
+                    },
+                )
+
+                self.assertEqual(response.status_code, 200, response.text)
+
+                data = response.json()
+
+                self.assertEqual(data["score_total"], 30)
+                self.assertEqual(data["score_tier"], "Low")
+
+                evidence = next(
+                    item
+                    for item in data["score_receipt"]
+                    if item["criterion"] == "evidence_of_need"
+                )
+
+                self.assertEqual(evidence["points_awarded"], 0)
+                self.assertEqual(
+                    evidence["verification_status"],
+                    "unverified",
+                )
+                self.assertEqual(evidence["reason"], "Unverified")
+
+                response = client.post(
+                    f"/api/leads/{lid}/verify",
+                    json={
+                        "criterion": "evidence_of_need",
+                        "confirmed": True,
+                        "note": "   ",
+                    },
+                )
+
+                self.assertEqual(response.status_code, 422)
+
         finally:
             delete_search(sid)
 

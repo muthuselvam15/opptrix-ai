@@ -1,5 +1,7 @@
+
 from typing import Literal, Optional
-from pydantic import BaseModel, Field
+
+from pydantic import BaseModel, Field, field_validator
 
 
 DataMode = Literal["LIVE", "SIMULATED"]
@@ -147,11 +149,29 @@ class UpdateStageRequest(BaseModel):
 
 
 class VerifyLeadRequest(BaseModel):
-    criterion: Literal["evidence_of_need", "customer_profile_fit"] = "evidence_of_need"
+    criterion: Literal[
+        "evidence_of_need",
+        "customer_profile_fit",
+    ] = "evidence_of_need"
+
     confirmed: bool = True
-    note: str = Field(min_length=2, max_length=500)
+    note: str = Field(min_length=1, max_length=500)
     evidence_url: str = Field(default="Not available", max_length=500)
-    points_awarded: Optional[int] = Field(default=None, ge=0, le=40)
+
+    @field_validator("note")
+    @classmethod
+    def validate_note(cls, value: str) -> str:
+        cleaned = value.strip()
+
+        if not cleaned:
+            raise ValueError("Verification note cannot be empty.")
+
+        return cleaned
+
+    @field_validator("evidence_url")
+    @classmethod
+    def clean_evidence_url(cls, value: str) -> str:
+        return value.strip()
 
 
 class SearchSummary(BaseModel):
