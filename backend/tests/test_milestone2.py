@@ -108,7 +108,11 @@ class TestMilestone2Pipeline(unittest.TestCase):
             receipt["customer_profile_fit"]["reason"],
         )
         self.assertEqual(
-            receipt["customer_profile_fit"]["points_awarded"], 5
+            receipt["customer_profile_fit"]["points_awarded"], 0
+        )
+        self.assertIn(
+            "does not match",
+            receipt["customer_profile_fit"]["reason"],
         )
         self.assertEqual(
             receipt["public_contact"]["points_awarded"], 0

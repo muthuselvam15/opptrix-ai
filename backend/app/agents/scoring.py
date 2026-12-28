@@ -267,9 +267,16 @@ def _score_profile_fit(lead: dict[str, Any], ideal_customer: str) -> dict[str, A
         reasons.append(f"Observed category tag '{matched_type}' matches ideal customer description (+15)")
         refs.append({"label": f"Observed type tag ({matched_type})", "url": src_url, "field": "raw_tags", "verification_status": v_status})
     elif observed_types:
-        pts += 5
-        reasons.append(f"Observed category tag '{observed_types[0]}' listed but does not directly match ideal customer text (+5)")
-        refs.append({"label": f"Observed type tag ({observed_types[0]})", "url": src_url, "field": "raw_tags", "verification_status": v_status})
+        reasons.append(
+            f"Observed category tag '{observed_types[0]}' does not match "
+            "the ideal customer description (0 pts)"
+        )
+        refs.append({
+            "label": f"Observed type tag ({observed_types[0]})",
+            "url": src_url,
+            "field": "raw_tags",
+            "verification_status": v_status,
+        })
 
     # 2. Observed public website when ideal customer explicitly asks for website / web presence
     has_website = lead.get("website", MISSING) != MISSING
