@@ -3,12 +3,33 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from app.agents.analysis import _call_gemini_batch
+from app.agents.research import _query_overpass_with_failover
 
 
 class _TemporaryGeminiError(Exception):
     def __init__(self, status_code: int) -> None:
         super().__init__(f"temporary HTTP {status_code}")
         self.status_code = status_code
+
+
+class OverpassFailoverTests(unittest.TestCase):
+    def test_uses_fallback_when_primary_endpoint_fails(self) -> None:
+        with patch(
+            "app.agents.research._cached_post_json",
+            side_effect=[OSError("primary network unreachable"), ({"elements": [{"id": 1}]}, False)],
+        ) as request:
+            data, cached, endpoint = _query_overpass_with_failover(
+                primary_url="https://primary.example/api/interpreter",
+                fallback_urls=["https://fallback.example/api/interpreter"],
+                data={"data": "[out:json];"},
+                headers={"User-Agent": "test"},
+                timeout=2,
+                ttl=60,
+            )
+        self.assertEqual(data["elements"][0]["id"], 1)
+        self.assertFalse(cached)
+        self.assertEqual(endpoint, "https://fallback.example/api/interpreter")
+        self.assertEqual(request.call_count, 2)
 
 
 class GeminiRetryTests(unittest.TestCase):
