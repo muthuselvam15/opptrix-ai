@@ -1,7 +1,8 @@
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from app.auth.dependencies import get_current_user
 from app.config.settings import get_settings
 from app.schemas.models import ChatRequest, ChatResponse
 
@@ -11,7 +12,10 @@ router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 
 @router.post("", response_model=ChatResponse)
-def chat(request: ChatRequest) -> ChatResponse:
+def chat(
+    request: ChatRequest,
+    _current_user: dict = Depends(get_current_user),
+) -> ChatResponse:
     settings = get_settings()
     if not settings.gemini_api_key.strip():
         raise HTTPException(
