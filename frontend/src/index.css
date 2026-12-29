@@ -1,0 +1,136 @@
+﻿@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  min-height: 100%;
+  background: #F5F5F5;
+}
+
+body {
+  @apply min-h-screen bg-primary font-body text-black antialiased;
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  @apply font-head text-black;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+@layer components {
+  .card {
+    @apply rounded-panel border border-border-muted bg-card p-gutter-md shadow-subtle;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-compact
+      bg-gold px-4 py-2 text-sm font-semibold text-white
+      transition-colors hover:bg-olive-hover
+      disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-compact
+      border border-border-muted bg-white px-3 py-2 text-sm font-medium
+      text-dark transition-colors hover:bg-surface-soft
+      disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .input {
+    @apply w-full rounded-compact border border-border-muted
+      bg-input-bg px-3 py-2 text-sm text-on-input-bg
+      placeholder:text-secondary focus:border-olive-action
+      focus:outline-none;
+  }
+
+  .label {
+    @apply mb-1 block font-label text-xs font-medium text-secondary;
+  }
+
+  .login-page {
+    @apply relative min-h-screen overflow-hidden bg-[#151914] text-white;
+  }
+
+  .login-grid {
+    @apply absolute inset-0 opacity-30;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: linear-gradient(to bottom, black, transparent 88%);
+  }
+
+  .login-glow {
+    @apply absolute rounded-full blur-3xl;
+  }
+
+  .login-glow-one {
+    width: 48vw;
+    height: 48vw;
+    right: -12vw;
+    top: -18vw;
+    background: rgba(161, 188, 152, 0.22);
+  }
+
+  .login-glow-two {
+    width: 32vw;
+    height: 32vw;
+    left: -12vw;
+    bottom: -16vw;
+    background: rgba(49, 62, 23, 0.55);
+  }
+
+  .login-title {
+    @apply font-head text-[clamp(3.25rem,8vw,8rem)] leading-[0.86] tracking-[-0.055em] text-white;
+  }
+
+  .login-title span {
+    @apply block text-[#A1BC98];
+  }
+
+  .login-card {
+    @apply w-full rounded-panel border border-white/40 bg-[#F5F5F5] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.38)] sm:p-8;
+  }
+
+  .login-input {
+    @apply w-full rounded-compact border border-black/25 bg-white px-4 py-3 text-sm text-black
+      placeholder:text-black/35 focus:border-[#313E17] focus:outline-none focus:ring-2 focus:ring-[#313E17]/15;
+  }
+
+  .login-submit {
+    @apply mt-6 flex w-full items-center justify-between rounded-compact bg-[#313E17] px-5 py-3.5
+      text-sm font-semibold text-white transition-colors hover:bg-[#263212];
+  }
+}
+
+:focus-visible {
+  outline: 2px solid #313E17;
+  outline-offset: 2px;
+}
+
+::selection {
+  background: #A1BC98;
+  color: #000000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
