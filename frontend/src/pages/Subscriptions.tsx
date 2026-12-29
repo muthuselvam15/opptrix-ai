@@ -30,22 +30,11 @@ const PLANS = [
 
 type PlanId = (typeof PLANS)[number]['id']
 
-function getCustomerId() {
-  const key = 'opptrix_customer_id'
-  const existing = localStorage.getItem(key)
-  if (existing) return existing
-
-  const generated = globalThis.crypto?.randomUUID?.()
-    ?? `opptrix-${Date.now()}-${Math.random().toString(36).slice(2)}`
-  localStorage.setItem(key, generated)
-  return generated
-}
 
 export default function Subscriptions() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const [selected, setSelected] = useState<PlanId>('growth')
-  const [customerId] = useState(getCustomerId)
   const [subscription, setSubscription] = useState<SubscriptionDetails>()
   const [subscriptionError, setSubscriptionError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -54,7 +43,7 @@ export default function Subscriptions() {
 
   useEffect(() => {
     let active = true
-    api.subscription(customerId)
+    api.subscription()
       .then((details) => {
         if (!active) return
         setSubscription(details)
@@ -71,13 +60,13 @@ export default function Subscriptions() {
     return () => {
       active = false
     }
-  }, [customerId, paymentStatus])
+  }, [paymentStatus])
 
   async function startCheckout() {
     setLoading(true)
     setError('')
     try {
-      const checkout = await api.paytmCheckout(selected, customerId)
+      const checkout = await api.paytmCheckout(selected)
       if (checkout.demo) {
         setLoading(false)
         navigate(`/subscriptions?payment=demo&plan=${selected}`)

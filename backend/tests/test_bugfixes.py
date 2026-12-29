@@ -307,6 +307,18 @@ class TestBugFixes(_TempDbMixin, unittest.TestCase):
         import time
         from fastapi.testclient import TestClient
         from app.main import app
+        from app.auth.dependencies import get_current_user
+        from app.db.auth_repository import create_user
+        import uuid
+
+        suffix = uuid.uuid4().hex
+        test_user = create_user(
+            username=f"stream-test-{suffix}",
+            email=f"stream-test-{suffix}@example.test",
+            password_hash="test-only-hash",
+        )
+        app.dependency_overrides[get_current_user] = lambda: test_user
+        self.addCleanup(app.dependency_overrides.pop, get_current_user, None)
 
         calls = 0
         calls_lock = threading.Lock()

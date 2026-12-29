@@ -6,3 +6,6 @@ httpx>=0.28.0
 python-dotenv>=1.0.1
 langgraph>=0.2.50
 google-genai>=0.8.0
+paytmchecksum>=1.7.0
+pycryptodome>=3.23.0
+python-multipart>=0.0.20

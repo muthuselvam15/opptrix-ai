@@ -1,6 +1,8 @@
+
 from functools import lru_cache
 from pathlib import Path
 import json
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,10 +21,23 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.6-flash"
 
+    # Paytm Payments (server-side credentials only)
+    paytm_mid: str = ""
+    paytm_merchant_key: str = ""
+    paytm_environment: str = "staging"
+    paytm_website: str = "WEBSTAGING"
+    paytm_demo_mode: bool = True
+    paytm_callback_url: str = "http://127.0.0.1:8000/api/payments/paytm/callback"
+    frontend_url: str = "http://localhost:5173"
+
     # App & CORS
     app_env: str = "development"
     app_user_agent: str = "OPPTRIX-AI/0.1 (hackathon-prototype; contact@opptrix.example)"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    # Authentication
+    auth_secret_key: str = ""
+    auth_token_expire_minutes: int = 1440
 
     # OpenStreetMap (Nominatim + Overpass)
     nominatim_url: str = "https://nominatim.openstreetmap.org/search"
@@ -39,6 +54,12 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def paytm_base_url(self) -> str:
+        if self.paytm_environment.lower() == "production":
+            return "https://securegw.paytm.in"
+        return "https://securegw-stage.paytm.in"
 
     @property
     def resolved_db_path(self) -> Path:

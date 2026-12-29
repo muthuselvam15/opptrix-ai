@@ -15,7 +15,7 @@ function Progress({ sid }: { sid: string }) {
 
   useEffect(() => {
     setEvents([]); setDone(false); setError('')
-    const source = new EventSource(api.streamUrl(sid))
+    const source = new EventSource(api.streamUrl(sid), { withCredentials: true })
     source.addEventListener('agent_event', (e) => {
       const ev = JSON.parse((e as MessageEvent).data) as AgentEvent
       setEvents((all) => (all.some((x) => x.id === ev.id) ? all : [...all, ev]))

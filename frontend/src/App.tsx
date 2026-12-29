@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   Link,
   NavLink,
@@ -19,6 +19,7 @@ import Login from './pages/Login'
 import ChatAssistant from './components/ChatAssistant'
 import Landing from './pages/Landing'
 import Subscriptions from './pages/Subscriptions'
+import { api } from './api/client'
 
 const Analysis = lazy(() => import('./pages/Analysis'))
 
@@ -74,9 +75,16 @@ export default function App() {
   const location = useLocation()
   const navigate = useNavigate()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [authenticated, setAuthenticated] = useState(
-    () => localStorage.getItem('opptrix_authenticated') === 'true',
-  )
+  const [authStatus, setAuthStatus] = useState<'checking' | 'authenticated' | 'anonymous'>('checking')
+  const authenticated = authStatus === 'authenticated'
+
+  useEffect(() => {
+    let active = true
+    api.me()
+      .then(() => { if (active) setAuthStatus('authenticated') })
+      .catch(() => { if (active) setAuthStatus('anonymous') })
+    return () => { active = false }
+  }, [])
   const isLandingPage = location.pathname === '/home'
   const hideChatAssistant = isLandingPage || location.pathname === '/subscriptions'
 
@@ -98,14 +106,25 @@ export default function App() {
   }, [mobileMenuOpen])
 
   function handleLogin() {
-    localStorage.setItem('opptrix_authenticated', 'true')
-    setAuthenticated(true)
+    setAuthStatus('authenticated')
     navigate('/home')
   }
 
-  function handleLogout() {
-    localStorage.removeItem('opptrix_authenticated')
-    setAuthenticated(false)
+  async function handleLogout() {
+    try {
+      await api.logout()
+    } finally {
+      setAuthStatus('anonymous')
+      navigate('/home')
+    }
+  }
+
+  if (authStatus === 'checking') {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-canvas-bg">
+        <p className="text-sm text-secondary">Checking your secure session…</p>
+      </main>
+    )
   }
 
   if (!authenticated) {

@@ -13,6 +13,7 @@ AgentStatus = Literal["pending", "running", "completed", "fallback", "error"]
 VerificationStatus = Literal["verified", "unverified", "simulated", "user_verified"]
 ContentSource = Literal["gemini", "template", "not_run"]
 DraftLanguage = Literal["en", "ta"]
+ChatRole = Literal["user", "assistant"]
 
 
 class EvidenceRef(BaseModel):
@@ -20,6 +21,51 @@ class EvidenceRef(BaseModel):
     url: str = "Not available"
     field: str = "general"
     verification_status: VerificationStatus = "unverified"
+
+
+class ChatHistoryItem(BaseModel):
+    role: ChatRole
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+    history: list[ChatHistoryItem] = Field(default_factory=list)
+
+
+class ChatResponse(BaseModel):
+    message: str
+
+
+class PaytmCheckoutRequest(BaseModel):
+    plan_id: Literal["starter", "growth", "retail_pro", "professional", "business"]
+
+
+class PaytmCheckoutResponse(BaseModel):
+    payment_url: str
+    params: dict[str, str]
+    demo: bool = False
+    order_id: str = ""
+
+
+class RenewalHistoryItem(BaseModel):
+    payment_order_id: str
+    plan_id: str
+    previous_expiry: str | None = None
+    renewed_at: str
+    new_expiry: str
+    amount: str
+    renewal_type: Literal["initial", "renewal"]
+
+
+class SubscriptionDetailsResponse(BaseModel):
+    active: bool
+    plan_id: str | None = None
+    status: str = "none"
+    started_at: str | None = None
+    expires_at: str | None = None
+    last_payment_order_id: str | None = None
+    renewal_history: list[RenewalHistoryItem] = Field(default_factory=list)
 
 
 class ScoreReceiptItem(BaseModel):
