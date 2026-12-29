@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.auth.dependencies import get_current_user
 from app.config.settings import get_settings
+from app.gemini_client import create_gemini_client
 from app.schemas.models import ChatRequest, ChatResponse
 
 
@@ -35,9 +36,7 @@ def chat(
     )
 
     try:
-        from google import genai
-
-        client = genai.Client(api_key=settings.gemini_api_key.strip())
+        client = create_gemini_client(settings.gemini_api_key.strip())
         response = client.models.generate_content(
             model=settings.gemini_model,
             contents=prompt,
