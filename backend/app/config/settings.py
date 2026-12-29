@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     # OpenStreetMap (Nominatim + Overpass)
     nominatim_url: str = "https://nominatim.openstreetmap.org/search"
     overpass_url: str = "https://overpass-api.de/api/interpreter"
+    overpass_fallback_urls: str = "https://overpass.private.coffee/api/interpreter"
     http_timeout_seconds: int = 12
     http_cache_ttl_seconds: int = 86400
     website_check_timeout_seconds: int = 5
@@ -54,6 +55,17 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def overpass_fallback_url_list(self) -> list[str]:
+        """Configured HTTPS Overpass mirrors, excluding the primary endpoint."""
+        primary = self.overpass_url.strip().rstrip("/")
+        urls: list[str] = []
+        for item in self.overpass_fallback_urls.split(","):
+            url = item.strip().rstrip("/")
+            if url.startswith("https://") and url != primary and url not in urls:
+                urls.append(url)
+        return urls
 
     @property
     def paytm_base_url(self) -> str:

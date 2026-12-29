@@ -39,6 +39,23 @@ class _TempDbMixin:
 
 
 class TestBugFixes(_TempDbMixin, unittest.TestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        # These endpoint regression tests use a test-only identity. A NULL
+        # customer_id keeps their legacy fixture rows readable; production
+        # requests always resolve a real customer_id from the authenticated DB user.
+        from app.auth.dependencies import get_current_user
+        from app.main import app
+
+        app.dependency_overrides[get_current_user] = lambda: {
+            "id": "test-account",
+            "username": "test-account",
+            "email": "test-account@example.test",
+            "customer_id": None,
+            "is_active": 1,
+        }
+        self.addCleanup(app.dependency_overrides.pop, get_current_user, None)
+
     def test_bug1_office_company_whole_word_match(self) -> None:
         """Bug 1: office=company must get 0 type points for 'Family hospitals' and 'Small clinics with a website'."""
         from app.agents.scoring import score_single_lead

@@ -2,11 +2,13 @@ import hashlib
 import json
 import logging
 import re
+import time
 from typing import Any, Optional
 
 from pydantic import ValidationError
 
 from app.config.settings import get_settings
+from app.gemini_client import create_gemini_client
 from app.db.repository import get_llm_cache, set_llm_cache
 from app.schemas.models import OpportunityItem
 
@@ -142,24 +144,46 @@ def _call_gemini_batch(leads: list[dict[str, Any]], service_offered: str, ideal_
         except Exception as exc:
             logger.warning("Cached Gemini analysis failed JSON parse: %s", exc)
 
-    try:
-        from google import genai  # lazy import so startup stays fast
+    client = create_gemini_client(settings.gemini_api_key.strip())
+    retryable_statuses = {429, 500, 502, 503, 504}
+    last_error: Optional[Exception] = None
 
-        client = genai.Client(api_key=settings.gemini_api_key.strip())
-        response = client.models.generate_content(
-            model=settings.gemini_model,
-            contents=prompt,
-        )
-        raw_text = response.text or ""
-        parsed = _extract_json_block(raw_text)
-        if not isinstance(parsed, list):
-            raise ValueError("Gemini did not return a JSON array.")
-        set_llm_cache(cache_key, settings.gemini_model, "batched_analysis", raw_text)
-        return parsed, False, None
-    except Exception as exc:
-        err = f"{type(exc).__name__}: {exc}"
-        logger.error("Gemini batched analysis failed (model=%s): %s", settings.gemini_model, err)
-        return None, False, err
+    for attempt in range(3):
+        try:
+            response = client.models.generate_content(
+                model=settings.gemini_model,
+                contents=prompt,
+            )
+            raw_text = response.text or ""
+            parsed = _extract_json_block(raw_text)
+            if not isinstance(parsed, list):
+                raise ValueError("Gemini did not return a JSON array.")
+            set_llm_cache(cache_key, settings.gemini_model, "batched_analysis", raw_text)
+            if attempt:
+                logger.info("Gemini analysis succeeded after %d retry attempt(s).", attempt)
+            return parsed, False, None
+        except Exception as exc:
+            last_error = exc
+            status_code = (
+                getattr(exc, "status_code", None)
+                or getattr(exc, "code", None)
+                or getattr(getattr(exc, "response", None), "status_code", None)
+            )
+            if status_code not in retryable_statuses or attempt == 2:
+                break
+
+            delay_seconds = 2 ** attempt
+            logger.warning(
+                "Gemini analysis transient HTTP %s; retrying attempt %d/2 in %d second(s).",
+                status_code,
+                attempt + 1,
+                delay_seconds,
+            )
+            time.sleep(delay_seconds)
+
+    err = f"{type(last_error).__name__}: {last_error}" if last_error else "Gemini request failed."
+    logger.error("Gemini batched analysis failed (model=%s): %s", settings.gemini_model, err)
+    return None, False, err
 
 
 def run_analysis(state: dict[str, Any]) -> dict[str, Any]:

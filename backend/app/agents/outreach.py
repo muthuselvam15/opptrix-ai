@@ -2,10 +2,10 @@ import hashlib
 import json
 import logging
 import re
-import uuid
 from typing import Any, Optional
 
 from app.config.settings import get_settings
+from app.gemini_client import create_gemini_client
 from app.db.repository import get_llm_cache, set_llm_cache, upsert_draft
 
 logger = logging.getLogger("opptrix.outreach")
@@ -72,6 +72,7 @@ def generate_draft_for_lead(
     service_offered: str,
     language: str = "en",
     tone: str = "consultative",
+    customer_id: Optional[str] = None,
 ) -> tuple[dict[str, Any], Optional[str]]:
     """
     On-demand outreach draft generator (called only when user clicks).
@@ -99,22 +100,26 @@ def generate_draft_for_lead(
         err = "GEMINI_API_KEY is not configured in backend/.env"
         logger.warning("Outreach draft fallback to template (lead=%s, lang=%s): %s", lead["id"], language, err)
         tpl = _template_draft(lead, service_offered, language, err)
-        saved = upsert_draft(draft_id, lead["id"], language, "template", tpl["subject"], tpl["body"], is_edited=False)
+        saved = upsert_draft(
+            draft_id, lead["id"], language, "template", tpl["subject"], tpl["body"],
+            is_edited=False, customer_id=customer_id,
+        )
         return saved, err
 
     hit = get_llm_cache(cache_key)
     if hit:
         try:
             parsed = _extract_json(hit["response_text"])
-            saved = upsert_draft(draft_id, lead["id"], language, "gemini", parsed["subject"], parsed["body"], is_edited=False)
+            saved = upsert_draft(
+                draft_id, lead["id"], language, "gemini", parsed["subject"], parsed["body"],
+                is_edited=False, customer_id=customer_id,
+            )
             return saved, None
         except Exception as exc:
             logger.warning("Cached outreach draft JSON parse failed: %s", exc)
 
     try:
-        from google import genai
-
-        client = genai.Client(api_key=settings.gemini_api_key.strip())
+        client = create_gemini_client(settings.gemini_api_key.strip())
         response = client.models.generate_content(
             model=settings.gemini_model,
             contents=prompt,
@@ -122,11 +127,17 @@ def generate_draft_for_lead(
         raw_text = response.text or ""
         parsed = _extract_json(raw_text)
         set_llm_cache(cache_key, settings.gemini_model, f"outreach_{language}", raw_text)
-        saved = upsert_draft(draft_id, lead["id"], language, "gemini", parsed["subject"], parsed["body"], is_edited=False)
+        saved = upsert_draft(
+            draft_id, lead["id"], language, "gemini", parsed["subject"], parsed["body"],
+            is_edited=False, customer_id=customer_id,
+        )
         return saved, None
     except Exception as exc:
         err = f"{type(exc).__name__}: {exc}"
         logger.error("Gemini outreach draft failed (model=%s, lang=%s): %s", settings.gemini_model, language, err)
         tpl = _template_draft(lead, service_offered, language, err)
-        saved = upsert_draft(draft_id, lead["id"], language, "template", tpl["subject"], tpl["body"], is_edited=False)
+        saved = upsert_draft(
+            draft_id, lead["id"], language, "template", tpl["subject"], tpl["body"],
+            is_edited=False, customer_id=customer_id,
+        )
         return saved, err

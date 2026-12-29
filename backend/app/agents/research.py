@@ -80,6 +80,46 @@ def _cached_post_json(url: str, data: dict[str, Any], headers: dict[str, str], t
     return json.loads(text), False
 
 
+def _query_overpass_with_failover(
+    primary_url: str,
+    fallback_urls: list[str],
+    data: dict[str, Any],
+    headers: dict[str, str],
+    timeout: int,
+    ttl: int,
+) -> tuple[Any, bool, str]:
+    """Query configured Overpass endpoints in order; return data, cache flag, and endpoint."""
+    endpoints: list[str] = []
+    for candidate in [primary_url, *fallback_urls]:
+        endpoint = candidate.strip().rstrip("/")
+        if endpoint.startswith("https://") and endpoint not in endpoints:
+            endpoints.append(endpoint)
+
+    failures: list[str] = []
+    for endpoint in endpoints:
+        try:
+            result, cached = _cached_post_json(
+                endpoint,
+                data=data,
+                headers=headers,
+                timeout=timeout,
+                ttl=ttl,
+            )
+            if endpoint != endpoints[0]:
+                logger.warning(
+                    "Overpass primary endpoint unavailable; fallback endpoint succeeded: %s",
+                    endpoint,
+                )
+            return result, cached, endpoint
+        except Exception as exc:
+            failure = f"{endpoint}: {type(exc).__name__}: {exc}"
+            failures.append(failure)
+            logger.warning("Overpass endpoint failed; trying next configured endpoint. %s", failure)
+
+    detail = "; ".join(failures) if failures else "No valid HTTPS Overpass endpoint is configured."
+    raise RuntimeError(f"All configured Overpass endpoints failed. {detail}")
+
+
 def _build_overpass_query(osm_tags: list[dict[str, str]], bbox: tuple[float, float, float, float], limit: int = 40) -> str:
     south, west, north, east = bbox
     selectors = []
@@ -204,13 +244,15 @@ def run_research(state: dict[str, Any]) -> dict[str, Any]:
 
         # Step 2 -> Query Overpass API inside bbox
         query = _build_overpass_query(industry_cfg["osm_tags"], (south, west, north, east), limit=40)
-        ov_data, ov_cached = _cached_post_json(
-            settings.overpass_url,
+        ov_data, ov_cached, overpass_url_used = _query_overpass_with_failover(
+            primary_url=settings.overpass_url,
+            fallback_urls=getattr(settings, "overpass_fallback_url_list", []),
             data={"data": query},
             headers=headers,
             timeout=settings.http_timeout_seconds,
             ttl=settings.http_cache_ttl_seconds,
         )
+        location_resolution += f" Overpass endpoint: {overpass_url_used}."
         elements = ov_data.get("elements", [])
         valid_elements: list[dict[str, Any]] = []
         excluded: list[dict[str, str]] = []

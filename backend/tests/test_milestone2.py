@@ -417,6 +417,16 @@ class TestMilestone2Pipeline(unittest.TestCase):
             upsert_lead,
         )
         from app.main import app
+        from app.auth.dependencies import get_current_user
+
+        app.dependency_overrides[get_current_user] = lambda: {
+            "id": "test-account",
+            "username": "test-account",
+            "email": "test-account@example.test",
+            "customer_id": None,
+            "is_active": 1,
+        }
+        self.addCleanup(app.dependency_overrides.pop, get_current_user, None)
 
         sid = "test-verify-api"
         lid = "test-verify-lead"
