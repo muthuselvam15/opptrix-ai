@@ -1,6 +1,4 @@
 from typing import Any
-from urllib.parse import urlsplit
-
 from fastapi import HTTPException, Request, status
 from jwt import InvalidTokenError
 
