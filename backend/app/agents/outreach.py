@@ -5,6 +5,7 @@ import re
 from typing import Any, Optional
 
 from app.config.settings import get_settings
+from app.gemini_client import create_gemini_client
 from app.db.repository import get_llm_cache, set_llm_cache, upsert_draft
 
 logger = logging.getLogger("opptrix.outreach")
@@ -118,9 +119,7 @@ def generate_draft_for_lead(
             logger.warning("Cached outreach draft JSON parse failed: %s", exc)
 
     try:
-        from google import genai
-
-        client = genai.Client(api_key=settings.gemini_api_key.strip())
+        client = create_gemini_client(settings.gemini_api_key.strip())
         response = client.models.generate_content(
             model=settings.gemini_model,
             contents=prompt,
