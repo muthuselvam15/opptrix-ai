@@ -1,11 +1,11 @@
-
 import csv
 import io
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
+from app.auth.dependencies import get_current_user
 from app.config.settings import load_industries_config
 from app.db.repository import (
     get_drafts_for_lead,
@@ -37,6 +37,7 @@ def get_leads(
         default="score_desc",
         pattern="^(score_desc|score_asc|name_asc|recent)$",
     ),
+    current_user: dict = Depends(get_current_user),
 ) -> LeadsListResponse:
     items = list_leads(
         search_id=search_id,
@@ -46,6 +47,7 @@ def get_leads(
         stage=stage,
         q=q,
         sort=sort,
+        customer_id=current_user["customer_id"],
     )
     return LeadsListResponse(
         items=[LeadSummary(**item) for item in items],
@@ -56,7 +58,9 @@ def get_leads(
 @router.get("/compare", response_model=list[LeadDetail])
 def compare_leads(
     ids: str = Query(..., description="Comma-separated lead IDs (max 3)"),
+    current_user: dict = Depends(get_current_user),
 ) -> list[LeadDetail]:
+    customer_id = current_user["customer_id"]
     id_list = [item.strip() for item in ids.split(",") if item.strip()][:3]
 
     if not id_list:
@@ -65,10 +69,10 @@ def compare_leads(
     results: list[LeadDetail] = []
 
     for lead_id in id_list:
-        lead = get_lead(lead_id)
+        lead = get_lead(lead_id, customer_id=customer_id)
 
         if lead:
-            lead["drafts"] = get_drafts_for_lead(lead_id)
+            lead["drafts"] = get_drafts_for_lead(lead_id, customer_id=customer_id)
             results.append(LeadDetail(**lead))
 
     if not results:
@@ -89,6 +93,7 @@ def export_leads_csv(
         default="score_desc",
         pattern="^(score_desc|score_asc|name_asc|recent)$",
     ),
+    current_user: dict = Depends(get_current_user),
 ) -> StreamingResponse:
     items = list_leads(
         search_id=search_id,
@@ -98,6 +103,7 @@ def export_leads_csv(
         stage=stage,
         q=q,
         sort=sort,
+        customer_id=current_user["customer_id"],
     )
 
     buf = io.StringIO()
@@ -165,13 +171,17 @@ def export_leads_csv(
 
 
 @router.get("/{lead_id}", response_model=LeadDetail)
-def get_lead_detail(lead_id: str) -> LeadDetail:
-    lead = get_lead(lead_id)
+def get_lead_detail(
+    lead_id: str,
+    current_user: dict = Depends(get_current_user),
+) -> LeadDetail:
+    customer_id = current_user["customer_id"]
+    lead = get_lead(lead_id, customer_id=customer_id)
 
     if not lead:
         raise HTTPException(status_code=404, detail="Lead not found.")
 
-    lead["drafts"] = get_drafts_for_lead(lead_id)
+    lead["drafts"] = get_drafts_for_lead(lead_id, customer_id=customer_id)
     return LeadDetail(**lead)
 
 
@@ -179,13 +189,19 @@ def get_lead_detail(lead_id: str) -> LeadDetail:
 def patch_lead_stage(
     lead_id: str,
     req: UpdateStageRequest,
+    current_user: dict = Depends(get_current_user),
 ) -> LeadDetail:
-    updated = update_lead_stage(lead_id, req.pipeline_stage)
+    customer_id = current_user["customer_id"]
+    updated = update_lead_stage(
+        lead_id,
+        req.pipeline_stage,
+        customer_id=customer_id,
+    )
 
     if not updated:
         raise HTTPException(status_code=404, detail="Lead not found.")
 
-    updated["drafts"] = get_drafts_for_lead(lead_id)
+    updated["drafts"] = get_drafts_for_lead(lead_id, customer_id=customer_id)
     return LeadDetail(**updated)
 
 
@@ -193,10 +209,11 @@ def patch_lead_stage(
 def verify_lead(
     lead_id: str,
     req: VerifyLeadRequest,
+    current_user: dict = Depends(get_current_user),
 ) -> LeadDetail:
     """Manually verify or restore the automatic score of a lead criterion."""
-
-    lead = get_lead(lead_id)
+    customer_id = current_user["customer_id"]
+    lead = get_lead(lead_id, customer_id=customer_id)
 
     if not lead:
         raise HTTPException(status_code=404, detail="Lead not found.")
@@ -281,8 +298,9 @@ def verify_lead(
     lead["score_total"] = new_total
     lead["score_tier"] = new_tier
 
+    # The lead was first loaded through the authenticated customer's search.
     upsert_lead(lead)
 
-    lead["drafts"] = get_drafts_for_lead(lead_id)
+    lead["drafts"] = get_drafts_for_lead(lead_id, customer_id=customer_id)
 
     return LeadDetail(**lead)
