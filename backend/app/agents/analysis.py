@@ -7,6 +7,7 @@ from typing import Any, Optional
 from pydantic import ValidationError
 
 from app.config.settings import get_settings
+from app.gemini_client import create_gemini_client
 from app.db.repository import get_llm_cache, set_llm_cache
 from app.schemas.models import OpportunityItem
 
@@ -143,9 +144,7 @@ def _call_gemini_batch(leads: list[dict[str, Any]], service_offered: str, ideal_
             logger.warning("Cached Gemini analysis failed JSON parse: %s", exc)
 
     try:
-        from google import genai  # lazy import so startup stays fast
-
-        client = genai.Client(api_key=settings.gemini_api_key.strip())
+        client = create_gemini_client(settings.gemini_api_key.strip())
         response = client.models.generate_content(
             model=settings.gemini_model,
             contents=prompt,
